@@ -1,0 +1,33 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #202124; font: 14px/1.45 Arial, sans-serif; color: #535f71; }
+main { width: min(100%, 420px); margin: 4vh auto; background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 42px #0004; }
+header, .row { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+header { padding: 14px 18px; background: #3264cb; color: white; }
+.mark { padding: 7px; background: white; border-radius: 7px; font: italic 900 18px Arial; color: #344054; }
+.mark::after { content: ''; display: inline-block; border: 6px solid transparent; border-left-color: #118352; margin-right: -4px; }
+h1 { font-size: 17px; margin: 0; }
+header small { background: #ffffff26; padding: 2px 8px; border-radius: 10px; }
+strong { margin-left: auto; font-size: 20px; }
+.notice { background: #fff6f4; color: #b42318; text-align: center; padding: 9px; font-weight: bold; font-size: 13px; }
+section { padding: 14px 18px; border-top: 1px solid #e7eaf0; }
+.preview { text-align: center; font-size: 13px; }
+.qr { width: min(60%, 206px); margin: 5px auto 14px; padding: 12px; border-radius: 12px; box-shadow: 0 4px 20px #23375320; display: grid; place-items: center; }
+.qr > * { grid-area: 1 / 1; }
+svg { width: 100%; }
+.qr b { background: white; padding: 6px 12px; color: #2458bb; letter-spacing: 2px; border-radius: 5px; }
+.methods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 9px; }
+.methods label { position: relative; cursor: pointer; }
+.methods input { position: absolute; opacity: 0; }
+.methods span, select, button { display: block; border: 1px solid #d6dce6; padding: 10px; border-radius: 7px; text-align: center; font-weight: bold; }
+.methods input:checked + span { background: #edf4ff; color: #164aad; border-color: #3264cb; }
+.methods input:focus-visible + span { outline: 2px solid #182d55; }
+.row { justify-content: space-between; padding: 3px 0; }
+.row b { color: #192538; }
+.row small { display: block; }
+summary, a { color: #2458bb; cursor: pointer; margin-top: 9px; }
+select, button { width: 100%; margin-top: 8px; font: inherit; cursor: pointer; }
+button { background: #3264cb; color: white; font-weight: bold; border: none; }
+a { display: block; text-align: center; }
+#result:empty { display: none; }
+@media (max-width: 440px) { main { margin: 0 auto; border-radius: 0; } body { background: white; } }
+input[type="tel"] { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #bac6d6; border-radius: 8px; font: inherit; }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment status | <%= storeName %></title>
+  <link rel="stylesheet" href="/css/checkout2.css">
+</head>
+<body>
+  <main>
+    <header><h1><%= storeName %></h1><strong>&#8377;<%= (amount/100).toFixed(2) %></strong></header>
+    <section>
+      <h2><%= {paid:'Payment confirmed',pending:'Payment unconfirmed',failed:'Could not start payment'}[state] %></h2>
+      <div class="row">Order <%= id %></div>
+      <% if (state === 'pending') { %>
+        <p>If you already paid, avoid paying again. Check back in 15 seconds or contact the store with your order ID.</p>
+        <a href="/payq/status/<%= id %>">Check payment status</a>
+      <% } %>
+      <a href="/">Return to store</a>
+    </section>
+  </main>
+</body>
+</html>

@@ -921,6 +921,9 @@
               id="summary-savings-value">&#8377;<%= ((checkout.mrp-checkout.amount)/100).toLocaleString('en-IN') %>
                 </span> on this order!</div>
           <form action="/address/payment" method="post" id="continue-order">
+            <% for (const [field, value] of Object.entries(address)) { %>
+              <input type="hidden" name="<%= field %>" value="<%= value %>">
+            <% } %>
             <input type="hidden" name="productId" value="<%= product.id %>"><input type="hidden" name="variant"
               value="<%= item.variant %>">
             <div class="bottom">

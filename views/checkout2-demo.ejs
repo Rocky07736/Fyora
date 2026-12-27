@@ -1,0 +1,93 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment demo | <%= storeName %></title>
+  <link rel="stylesheet" href="/css/checkout2.css">
+</head>
+<body>
+  <% const money = paise => (paise / 100).toLocaleString('en-IN', {style:'currency', currency:'INR'}); %>
+  <main>
+    <header>
+      <span class="mark" aria-hidden="true">UPI</span>
+      <div><h1><%= storeName %></h1><small>PAYQ demo</small></div>
+      <strong><%= money(checkout.amount) %></strong>
+    </header>
+    <div class="notice">Test mode &middot; No money will be transferred</div>
+    <section class="preview">
+      <div class="qr" aria-hidden="true">
+        <svg viewBox="0 0 33 33">
+          <defs>
+            <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse">
+              <path d="M0 0h2v1H0zM3 0h1v3H3zM6 1h2v2H6zM1 2h1v3H1zM3 4h3v1H3zM7 4h1v3H7zM0 6h4v1H0zM5 6h1v2H5z"/>
+            </pattern>
+            <g id="corner"><rect width="9" height="9" fill="white"/><path fill-rule="evenodd" d="M1 1h7v7H1zM2 2h5v5H2zM3 3h3v3H3z"/></g>
+          </defs>
+          <rect width="33" height="33" fill="url(#dots)"/>
+          <use href="#corner"/><use href="#corner" x="24"/><use href="#corner" y="24"/>
+        </svg>
+        <b>DEMO</b>
+      </div>
+      QR preview only &middot; Scanning disabled
+    </section>
+    <section>
+      <div id="method-label">Choose a demo payment method</div>
+      <div class="methods" id="methods" role="radiogroup" aria-labelledby="method-label">
+        <% for (const method of ['UPI QR', 'Paytm', 'Google Pay', 'PhonePe']) { %>
+          <label><input type="radio" name="method" value="<%= method %>" <%= method === 'UPI QR' ? 'checked' : '' %>><span><%= method %></span></label>
+        <% } %>
+      </div>
+    </section>
+    <section>
+      <div class="row">Order amount <b><%= money(checkout.amount) %></b></div>
+      <div class="row">Transaction status <b id="state">Demo only</b></div>
+      <details><summary>Order details</summary>
+      <% for (const item of checkout.items) { %>
+        <div class="row">
+          <div><%= item.name %>
+            <small><%= item.variant ? item.variant + ' · ' : '' %>Qty <%= item.quantity %></small>
+          </div>
+          <b><%= money(Math.round(item.price * 100) * item.quantity) %></b>
+        </div>
+      <% } %>
+      </details>
+    </section>
+    <section>
+      <label for="outcome">Test payment outcome</label>
+      <select id="outcome">
+        <option value="success">Successful</option>
+        <option value="pending">Pending</option>
+        <option value="failed">Failed</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+      <button type="button" id="simulate">Simulate payment</button>
+      <p role="status" id="result"></p>
+      <a href="/">Return to store</a>
+    </section>
+  </main>
+  <script>
+    const outcome = document.getElementById('outcome');
+    const result = document.getElementById('result');
+    const messages = {
+      success: 'Simulated success. No money was collected.',
+      pending: 'Simulated pending payment. Choose another outcome to continue.',
+      failed: 'Simulated failure. You can try again.',
+      cancelled: 'Simulation cancelled. No charge was made.'
+    };
+    const state = document.getElementById('state');
+    function resetDemo() {
+      result.textContent = '';
+      state.textContent = 'Demo only';
+    }
+    outcome.onchange = resetDemo;
+    document.getElementById('methods').onchange = resetDemo;
+    document.getElementById('simulate').onclick = () => {
+      const method = document.querySelector('input[name="method"]:checked').value;
+      state.textContent = 'Demo · ' + outcome.selectedOptions[0].text;
+      result.textContent = method + ' — ' + messages[outcome.value];
+    };
+  </script>
+</body>
+</html>
+

@@ -8,7 +8,7 @@ const admin = require("./routes/admin");
 const catalog = require("./catalog");
 const banners = require("./banners");
 const app = express();
-app.locals.storeName = process.env.STORE_NAME?.trim() || "Flipkart";
+app.locals.storeName = process.env.STORE_NAME?.trim() || "Fyora";
 const port = process.env.PORT || 8080;
 
 if (process.env.RENDER === "true") app.set("trust proxy", 1);
@@ -30,6 +30,8 @@ function limitAdmin(req, res, next) {
   next();
 }
 app.use("/admin", limitAdmin, admin);
+const payq = require("./routes/payq")(process.env);
+app.use("/payq", payq.router);
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
@@ -129,6 +131,7 @@ function addressPage(res, input, error = "") {
   });
 }
 app.get("/address", (req, res) => addressPage(res, req.query));
+app.get("/address/payment", (req, res) => res.redirect("/cart"));
 
 function checkoutFor(input, products) {
   const items = input.items
@@ -227,14 +230,31 @@ app.post(
         });
       }
     }
+    res.set("Cache-Control", "no-store");
+    if (!payq.draft) return res.render("checkout2-demo", { checkout });
+    if (checkout.amount < 100) return res.status(400).send("Minimum payment is INR 1.");
+    let address;
+    try {
+      address = readDeliveryAddress(req.body);
+    } catch (error) {
+      const message = "fullname" in req.body
+        ? error.message
+        : "Please confirm your delivery address to continue to payment.";
+      return addressPage(res, req.body, message);
+    }
+    return res.render("checkout2", { checkout, address, id: payq.draft(checkout, address) });
+  },
+);
+
+// Previous direct UPI checkout, retained but disconnected.
+async function renderLegacyCheckout(res, checkout) {
     const payment = await paymentFor(checkout);
     res.render("checkout", {
       checkout,
       payment,
       checkoutLinks: getCheckoutLinks(),
     });
-  },
-);
+}
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);

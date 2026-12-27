@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment | <%= storeName %></title>
+  <link rel="stylesheet" href="/css/checkout2.css">
+</head>
+<body>
+  <% const money = value => (value/100).toLocaleString('en-IN',{style:'currency',currency:'INR'}); %>
+  <main>
+    <header>
+      <span class="mark">UPI</span>
+      <div><h1><%= storeName %></h1><small>PAYQ checkout</small></div>
+      <strong><%= money(checkout.amount) %></strong>
+    </header>
+    <section>
+      <% for (const item of checkout.items) { %>
+        <div class="row">
+          <div><%= item.name %><small><%= item.variant %> &times; <%= item.quantity %></small></div>
+          <b><%= money(item.lineTotal) %></b>
+        </div>
+      <% } %>
+      <hr>
+      <div class="row">Total due <b><%= money(checkout.amount) %></b></div>
+    </section>
+    <section>
+      <form action="/payq/start/<%= id %>" method="post">
+        <label for="mobile">10-digit mobile number</label>
+        <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel" required
+          name="mobile" pattern="[0-9]{10}" maxlength="10" value="<%= address.mobile %>">
+        <p>You'll continue to payq.cc to choose a UPI app or scan a QR code. PAYQ will receive your mobile number and order total.</p>
+        <button>Continue to PAYQ &middot; <%= money(checkout.amount) %></button>
+      </form>
+      <a href="/">Return to store</a>
+    </section>
+  </main>
+</body>
+</html>
