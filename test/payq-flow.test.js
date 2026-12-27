@@ -15,6 +15,10 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
     if (url.endsWith("/create-order")) {
       starts++;
       assert.equal(body.get("amount"),amount);
+      if (mode==="alternate") return Response.json({status:"SUCCESS",
+        result:{order_id:orderId,payment_url:"/payment/instant-pay/test"}});
+      if (mode==="mismatch") return Response.json({status:true,
+        result:{orderId:"wrong",payment_url:"https://payq.cc/payment/instant-pay/test"}});
       return Response.json({status:true,result:{orderId,
         payment_url:mode==="unsafe" ? "https://example.org/payment/x" : "https://payq.cc/payment/instant-pay/test"}});
     }
@@ -50,7 +54,7 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
     const id = html.match(/\/payq\/start\/(ORD_\w+)/)[1];
     const r = await send("/payq/start/"+id,{mobile:address.mobile,amount:"1"});
     assert.equal(r.status,303);
-    assert.equal(r.headers.get("location"),mode==="unsafe" ? "/payq/status/"+id : "https://payq.cc/payment/instant-pay/test");
+    assert.equal(r.headers.get("location"),["unsafe","mismatch"].includes(mode) ? "/payq/status/"+id : "https://payq.cc/payment/instant-pay/test");
     return id;
   }
   const id = await start();
@@ -65,6 +69,9 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
   assert.match(await status(id),/Payment confirmed/);
   mode="paid";
   assert.match(await status(await start(true)),/Payment confirmed/);
-  mode="unsafe";
+  mode="alternate";
   await start();
+  for (mode of ["unsafe","mismatch"]) {
+    assert.match(await status(await start()),/Could not open PAYQ checkout/);
+  }
 });

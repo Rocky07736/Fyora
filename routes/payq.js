@@ -21,6 +21,7 @@ module.exports = function payq(env, request = global.fetch) {
     created INTEGER NOT NULL, state TEXT NOT NULL, utr TEXT UNIQUE,
     checked INTEGER DEFAULT 0)`);
   const find = id => db.prepare("SELECT * FROM payq_orders WHERE id=?").get(id);
+  db.exec("CREATE TABLE IF NOT EXISTS payq_start_errors (id TEXT PRIMARY KEY, reason TEXT NOT NULL)");
   const markPaid = db.prepare("UPDATE payq_orders SET state='paid', utr=? WHERE id=? AND state='pending'");
   const form = express.urlencoded({extended:false, limit:"16kb"});
   const starts = [];
@@ -34,6 +35,8 @@ module.exports = function payq(env, request = global.fetch) {
   }
   router.use((req,res,next) => {
     res.set({"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});
+    if (/^[a-f0-9]{40}$/i.test(env.RENDER_GIT_COMMIT || ""))
+      res.set("X-Checkout-Revision", env.RENDER_GIT_COMMIT.slice(0, 12));
     next();
   });
 
@@ -52,7 +55,7 @@ module.exports = function payq(env, request = global.fetch) {
       headers:{"Content-Type":"application/x-www-form-urlencoded"},
       body:new URLSearchParams({...fields,user_token:token})
     });
-    if (!response.ok) throw Error("PAYQ unavailable");
+    if (!response.ok) throw Object.assign(Error("PAYQ unavailable"), {httpStatus:response.status});
     return response.json();
   }
 
@@ -71,6 +74,7 @@ module.exports = function payq(env, request = global.fetch) {
     const claimed = db.prepare("UPDATE payq_orders SET state='pending',details=? WHERE id=? AND state='draft'")
       .run(JSON.stringify(details),order.id);
     if (!claimed.changes) return res.sendStatus(409);
+    let reason = "unexpected response";
     try {
       const data = await post("create-order", {
         order_id:order.id, customer_mobile:mobile, amount:(order.amount/100).toFixed(2),
@@ -78,14 +82,31 @@ module.exports = function payq(env, request = global.fetch) {
       });
       if (data.status === false) {
         db.prepare("UPDATE payq_orders SET state='failed' WHERE id=? AND state='pending'").run(order.id);
-      } else if (data.status === true && data.result?.orderId === order.id) {
-        const url = new URL(data.result.payment_url);
-        if (url.origin === "https://payq.cc" && !url.username && !url.password &&
-            url.pathname.startsWith("/payment/")) return res.redirect(303,url.href);
+        return res.redirect(303,"/payq/status/"+order.id);
       }
-    } catch {
-      // A timeout may occur after creation. Never submit the same order twice.
+      const result = data.result;
+      if (!["true","1","success"].includes(String(data.status).toLowerCase())) {
+        reason = "unrecognized creation status";
+      } else if ((result?.orderId ?? result?.order_id) !== order.id) {
+        reason = "order ID missing or mismatched";
+      } else if (typeof result.payment_url !== "string" || !result.payment_url.trim()) {
+        reason = "missing payment URL";
+      } else {
+        reason = "invalid payment URL";
+        const url = new URL(result.payment_url, "https://payq.cc");
+        if (url.origin === "https://payq.cc" && !url.username && !url.password &&
+            /^\/payment\/.+/.test(url.pathname)) return res.redirect(303,url.href);
+        reason = "unexpected payment host or path";
+      }
+    } catch (error) {
+      if (error.httpStatus) reason = "HTTP " + error.httpStatus;
+      else if (error.name === "TimeoutError") reason = "timeout";
+      else if (error instanceof SyntaxError) reason = "invalid JSON";
+      else if (reason !== "invalid payment URL") reason = "request failed";
     }
+    // PAYQ may have accepted the order even if the response was unusable.
+    console.warn("PAYQ checkout redirect unavailable", order.id, reason);
+    db.prepare("INSERT INTO payq_start_errors VALUES(?,?)").run(order.id,reason);
     res.redirect(303,"/payq/status/"+order.id);
   });
 
@@ -120,7 +141,8 @@ module.exports = function payq(env, request = global.fetch) {
       }
     }
     const {id,state,amount} = find(order.id);
-    res.render("payq-status",{id,state,amount});
+    const startError = !!db.prepare("SELECT 1 FROM payq_start_errors WHERE id=?").get(id);
+    res.render("payq-status",{id,state,amount,startError});
   });
   return {router,draft};
 };

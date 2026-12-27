@@ -10,9 +10,12 @@
   <main>
     <header><h1><%= storeName %></h1><strong>&#8377;<%= (amount/100).toFixed(2) %></strong></header>
     <section>
-      <h2><%= {paid:'Payment confirmed',pending:'Payment unconfirmed',failed:'Could not start payment'}[state] %></h2>
+      <h2><%= {paid:'Payment confirmed',pending:startError ? 'Could not open PAYQ checkout' : 'Payment unconfirmed',failed:'Could not start payment'}[state] %></h2>
       <div class="row">Order <%= id %></div>
       <% if (state === 'pending') { %>
+        <% if (startError) { %>
+          <p>We couldn't get a usable payment link. Contact the store with this order ID before trying again.</p>
+        <% } %>
         <p>If you already paid, avoid paying again. Check back in 15 seconds or contact the store with your order ID.</p>
         <a href="/payq/status/<%= id %>">Check payment status</a>
       <% } %>
