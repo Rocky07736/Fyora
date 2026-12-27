@@ -7,6 +7,7 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
     PAYQ_ORIGIN:"https://store.example", PAYQ_WEBHOOK_SECRET:"test-secret",
     PAYQ_USER_TOKEN:"test-token",NODE_ENV:"test"});
   let starts = 0, mode = "pending";
+  const hosted = "https://payq.cc/alternate/instant-pay/" + "a".repeat(64);
   const local = global.fetch;
   t.mock.method(global,"fetch",async (url,{body,headers}) => {
     assert.equal(headers["Content-Type"],"application/x-www-form-urlencoded");
@@ -19,8 +20,14 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
         result:{order_id:orderId,payment_url:"/payment/instant-pay/test"}});
       if (mode==="mismatch") return Response.json({status:true,
         result:{orderId:"wrong",payment_url:"https://payq.cc/payment/instant-pay/test"}});
+      const urls = {
+        hosted,
+        unsafe: hosted.replace("payq.cc","example.org"),
+        wrongPath: "https://payq.cc/merchant/login",
+        insecure: hosted.replace("https:", "http:"),
+      };
       return Response.json({status:true,result:{orderId,
-        payment_url:mode==="unsafe" ? "https://example.org/payment/x" : "https://payq.cc/payment/instant-pay/test"}});
+        payment_url:urls[mode] || "https://payq.cc/payment/instant-pay/test"}});
     }
     return Response.json(mode==="paid" ? {status:"COMPLETED",
       result:{orderId,txnStatus:"COMPLETED",amount,utr:"123456789013"}} : {});
@@ -54,7 +61,9 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
     const id = html.match(/\/payq\/start\/(ORD_\w+)/)[1];
     const r = await send("/payq/start/"+id,{mobile:address.mobile,amount:"1"});
     assert.equal(r.status,303);
-    assert.equal(r.headers.get("location"),["unsafe","mismatch"].includes(mode) ? "/payq/status/"+id : "https://payq.cc/payment/instant-pay/test");
+    const expected = ["unsafe","mismatch","wrongPath","insecure"].includes(mode)
+      ? "/payq/status/"+id : mode==="hosted" ? hosted : "https://payq.cc/payment/instant-pay/test";
+    assert.equal(r.headers.get("location"),expected);
     return id;
   }
   const id = await start();
@@ -71,7 +80,9 @@ test("PAYQ hosted payment, webhook and status flow", async t => {
   assert.match(await status(await start(true)),/Payment confirmed/);
   mode="alternate";
   await start();
-  for (mode of ["unsafe","mismatch"]) {
+  mode="hosted";
+  await start();
+  for (mode of ["unsafe","mismatch","wrongPath","insecure"]) {
     assert.match(await status(await start()),/Could not open PAYQ checkout/);
   }
 });

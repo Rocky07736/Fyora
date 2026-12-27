@@ -94,8 +94,10 @@ module.exports = function payq(env, request = global.fetch) {
       } else {
         reason = "invalid payment URL";
         const url = new URL(result.payment_url, "https://payq.cc");
+        // PAYQ's live instant-pay prefix can differ from the documented "payment".
+        const hostedPath = /^\/[A-Za-z0-9._~-]+\/instant-pay\/[A-Za-z0-9._~-]+\/?$/;
         if (url.origin === "https://payq.cc" && !url.username && !url.password &&
-            /^\/payment\/.+/.test(url.pathname)) return res.redirect(303,url.href);
+            hostedPath.test(url.pathname)) return res.redirect(303,url.href);
         reason = "unexpected payment host or path";
       }
     } catch (error) {
